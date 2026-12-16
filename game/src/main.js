@@ -6,21 +6,26 @@
 //   Classic  each room has its own clock (two minutes for gentle rooms,
 //            thirty seconds for hard ones) and a wrong click burns time
 //            and a heart.
-//   Blitz    one ninety-second clock rolls across rooms, score carries.
+//   Blitz    one seventy-five-second clock rolls across rooms, score carries.
 //   Zen      no clock, no penalty, just looking.
-// Five finds in a row without a miss lights the FEVER and doubles points
-// until the next miss puts it out. Hints pulse near an unfound difference,
-// one is earned back every five finds, three at most.
+// Six finds in a row without a miss lights the FEVER and doubles points
+// until the next miss puts it out. Hints are scarce in v3: two in the
+// pocket, one earned back every seven finds, and the pulse lands further
+// from the truth than it used to. Every room also holds one fragment of
+// the Twinlight mark; clearing the room sets it into the board, and the
+// collection persists in localStorage between visits.
 
 import { SCENES, PHOTO_W, PHOTO_H, classicSeconds, wrongClickPenalty, sceneById, totalDifferences } from './scenes.js';
 import { buildAlteredTwin, pristineCanvas, differenceVisibility } from './effects.js';
 import { AtelierAudio } from './audio.js';
+import { FRAGMENT_NAMES, logoSvg } from './logo.js';
 
 const $ = (id) => document.getElementById(id);
-const BLITZ_SECONDS = 90;
-const FEVER_AT = 5;
-const MAX_HINTS = 3;
+const BLITZ_SECONDS = 75;
+const FEVER_AT = 6;
+const MAX_HINTS = 2;
 const MAX_HEARTS = 3;
+const FRAGMENT_KEY = 'twinlight-fragments-v1';
 
 const audio = new AtelierAudio();
 const imageCache = new Map();
@@ -44,6 +49,7 @@ const state = {
   playing: false,
   frozen: false,
   completed: new Map(), // scene id -> stars earned
+  fragments: loadFragments(), // fragment indices set into the mark
   blitzScenes: 0,
   hintAt: null, // {x, y, started}
   missMarks: [], // {x, y, started}
@@ -75,6 +81,56 @@ function toast(message, fever = false) {
   el.className = 'toast show' + (fever ? ' fever-toast' : '');
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => { el.className = 'toast'; }, 2100);
+}
+
+// ------------------------------------------------------------- the mark
+
+function loadFragments() {
+  try {
+    const raw = localStorage.getItem(FRAGMENT_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return new Set(list.filter((i) => Number.isInteger(i) && i >= 0 && i < SCENES.length));
+  } catch {
+    return new Set();
+  }
+}
+
+function saveFragments() {
+  try {
+    localStorage.setItem(FRAGMENT_KEY, JSON.stringify([...state.fragments].sort((a, b) => a - b)));
+  } catch { /* private mode: the mark simply will not persist */ }
+}
+
+const markWhole = () => state.fragments.size >= SCENES.length;
+
+// Redraw the brand mark, the collection board and the fragment grid.
+function renderMark(justUnlocked = -1) {
+  const whole = markWhole();
+  $('brand-logo').innerHTML = logoSvg(state.fragments, { complete: whole, uid: 'brand' });
+  $('board-logo').innerHTML =
+    logoSvg(state.fragments, { justUnlocked, complete: whole, uid: 'board' });
+  $('board-logo-wrap').classList.toggle('whole', whole);
+  $('mark-progress').textContent = whole
+    ? 'All twelve fragments set. The twin lamps burn whole.'
+    : `${state.fragments.size} of ${SCENES.length} fragments set`;
+  $('frag-grid').innerHTML = SCENES.map((scene, i) => {
+    const on = state.fragments.has(i);
+    return `<div class="frag-chip${on ? ' on' : ''}">` +
+      `<span class="chip-mark">${on ? '✦' : '◇'}</span>${FRAGMENT_NAMES[i]} ` +
+      `<span class="chip-room">${scene.name}</span></div>`;
+  }).join('');
+}
+
+// Clearing a room sets its fragment. Returns what the overlay should say.
+function unlockFragment(scene) {
+  const index = SCENES.indexOf(scene);
+  const isNew = !state.fragments.has(index);
+  if (isNew) {
+    state.fragments.add(index);
+    saveFragments();
+  }
+  renderMark(isNew ? index : -1);
+  return { index, isNew, whole: markWhole(), justWhole: isNew && markWhole() };
 }
 
 // ---------------------------------------------------------------- scenes
@@ -134,7 +190,7 @@ function setMode(mode) {
 // ---------------------------------------------------------------- scoring
 
 function pointsFor(diff) {
-  let pts = diff.hidden ? 160 : 100;
+  let pts = diff.hidden ? 200 : 100;
   if (state.fever) pts *= 2;
   return pts;
 }
@@ -160,7 +216,7 @@ function registerFind(index) {
   audio.find(state.streak - 1, state.fever);
   spawnSparkles(diff.x, diff.y, state.fever);
   state.findsSinceHint += 1;
-  if (state.findsSinceHint >= 5) {
+  if (state.findsSinceHint >= 7) {
     state.findsSinceHint = 0;
     if (state.hints < MAX_HINTS) {
       state.hints += 1;
@@ -187,7 +243,7 @@ function registerMiss(x, y) {
     panel.classList.add('shake');
   }
   if (state.mode !== 'zen') {
-    const penalty = state.mode === 'blitz' ? 5 : wrongClickPenalty(state.scene);
+    const penalty = state.mode === 'blitz' ? 6 : wrongClickPenalty(state.scene);
     state.timeLeft = Math.max(0, state.timeLeft - penalty);
     state.hearts -= 1;
     toast(`Wrong spot — minus ${penalty} seconds`);
@@ -212,7 +268,7 @@ function clickPhoto(x, y) {
   state.scene.diffs.forEach((diff, i) => {
     if (state.found.has(i)) return;
     const dist = Math.hypot(diff.x - x, diff.y - y);
-    if (dist <= diff.r + 14 && dist < bestDist) {
+    if (dist <= diff.r + 8 && dist < bestDist) {
       best = i;
       bestDist = dist;
     }
@@ -232,8 +288,8 @@ function useHint() {
   // Pulse near the difference, never dead centre: the last look is yours.
   const angle = Math.random() * Math.PI * 2;
   state.hintAt = {
-    x: pick.x + Math.cos(angle) * pick.r * 0.7,
-    y: pick.y + Math.sin(angle) * pick.r * 0.7,
+    x: pick.x + Math.cos(angle) * pick.r * 1.15,
+    y: pick.y + Math.sin(angle) * pick.r * 1.15,
     started: performance.now(),
   };
   state.hints -= 1;
@@ -250,26 +306,34 @@ function sceneComplete() {
   state.completed.set(state.scene.id, Math.max(prev, stars));
   let bonus = 0;
   if (state.mode === 'classic') {
-    bonus = Math.round(state.timeLeft) * 5;
+    bonus = Math.round(state.timeLeft) * (state.scene.stars >= 3 ? 20 : 5);
     state.score += bonus;
   }
   audio.sceneComplete(stars);
+  const frag = unlockFragment(state.scene);
+  if (frag.justWhole) audio.markComplete();
+  else if (frag.isNew) audio.fragment();
   buildStrip();
   if (state.mode === 'blitz') {
     state.blitzScenes += 1;
-    toast(`Room cleared — the blitz clock rolls on (${state.blitzScenes} done)`);
+    toast(frag.justWhole
+      ? 'The mark is whole — Keeper of the Twinlight'
+      : frag.isNew
+        ? `Fragment set: ${FRAGMENT_NAMES[frag.index]} (${state.fragments.size} of 12)`
+        : `Room cleared — the blitz clock rolls on (${state.blitzScenes} done)`, frag.justWhole);
     const carry = { keepClock: true, keepScore: true };
     startScene(nextScene(), carry);
     return;
   }
   showOverlay({
-    title: 'Scene complete',
+    title: frag.justWhole ? 'The mark is whole' : 'Scene complete',
     stars,
     score: `Score ${state.score}${bonus ? ` · time bonus +${bonus}` : ''}`,
     text: `${state.scene.name} gives up all ${state.scene.diffs.length} differences. ` +
       `${state.misses} wrong click${state.misses === 1 ? '' : 's'}, ${state.hintsUsed} hint${state.hintsUsed === 1 ? '' : 's'} used. ` +
       `Rooms finished: ${state.completed.size} of ${SCENES.length}.`,
     nextLabel: 'Next scene',
+    fragment: frag,
   });
   refreshHud();
 }
@@ -297,8 +361,28 @@ function sceneFailed(reason) {
   refreshHud();
 }
 
-function showOverlay({ title, stars, score, text, nextLabel }) {
+function showOverlay({ title, stars, score, text, nextLabel, fragment = null }) {
   $('overlay-title').textContent = title;
+  const wrap = $('overlay-logo-wrap');
+  if (fragment) {
+    wrap.style.display = '';
+    $('overlay-logo').innerHTML = logoSvg(state.fragments, {
+      justUnlocked: fragment.isNew ? fragment.index : -1,
+      complete: fragment.whole,
+      uid: 'overlay',
+    });
+    wrap.classList.toggle('whole', fragment.whole);
+    $('overlay-fragment').textContent = fragment.justWhole
+      ? `The last fragment sets: ${FRAGMENT_NAMES[fragment.index]}. Twelve of twelve.`
+      : fragment.isNew
+        ? `Fragment set: ${FRAGMENT_NAMES[fragment.index]} — ${state.fragments.size} of 12 in the mark.`
+        : `${FRAGMENT_NAMES[fragment.index]} already burns in the mark — ${state.fragments.size} of 12 set.`;
+    $('overlay-badge').classList.toggle('show', fragment.whole);
+  } else {
+    wrap.style.display = 'none';
+    $('overlay-fragment').textContent = '';
+    $('overlay-badge').classList.remove('show');
+  }
   $('overlay-stars').innerHTML =
     '★'.repeat(stars) + '<span class="dim">' + '★'.repeat(3 - stars) + '</span>';
   $('overlay-score').textContent = score;
@@ -454,7 +538,8 @@ function refreshHud() {
   $('btn-hint').disabled = state.hints <= 0 || !state.playing;
   const doneCount = [...state.completed.values()].reduce((a, b) => a + b, 0);
   $('overall-progress').textContent =
-    `${state.completed.size} of ${SCENES.length} rooms finished · ${doneCount} stars · ${totalDifferences()} differences in the house`;
+    `${state.completed.size} of ${SCENES.length} rooms finished · ${doneCount} stars · ` +
+    `${state.fragments.size} of 12 mark fragments · ${totalDifferences()} differences in the house`;
 }
 
 function buildStrip() {
@@ -466,11 +551,13 @@ function buildStrip() {
     card.className = 'scene-card';
     card.dataset.scene = scene.id;
     const done = state.completed.get(scene.id);
+    const fragOn = state.fragments.has(SCENES.indexOf(scene));
     card.innerHTML =
       `<img src="${scene.photo}" alt="">` +
       `<div class="card-name">${scene.name}</div>` +
       `<div class="card-meta"><span class="card-stars">${starsText(scene.stars)}</span>` +
-      `<span class="card-time">${classicSeconds(scene)}s · ${scene.diffs.length} hidden</span>` +
+      `<span class="card-done" title="${fragOn ? 'Fragment set' : 'Fragment waiting'}">${fragOn ? '✦ fragment' : '◇ fragment'}</span></div>` +
+      `<div class="card-meta"><span class="card-time">${classicSeconds(scene)}s · ${scene.diffs.length} hidden</span>` +
       (done ? `<span class="card-done">${'★'.repeat(done)}</span>` : '') +
       '</div>';
     card.title = scene.blurb;
@@ -588,7 +675,7 @@ function frame(now) {
     if (state.timeLeft <= 0) {
       state.timeLeft = 0;
       sceneFailed(state.mode === 'blitz'
-        ? 'Ninety seconds gone.'
+        ? 'Seventy-five seconds gone.'
         : 'The clock ran out with differences still hidden.');
     }
     refreshHud();
@@ -600,57 +687,78 @@ function frame(now) {
 
 // ---------------------------------------------------------------- staging
 // Query parameters stage frozen scenes for screenshots and the autotest:
-//   ?shot=cover|blitz|hint|complete   a composed still of the game
+//   ?shot=cover|blitz|logo|complete   a composed still of the game
 //   ?autotest=1                        plays the game against itself
 
 async function stageShot(kind) {
   state.frozen = true;
   if (kind === 'cover') {
-    await startScene(sceneById('bakery'));
-    state.score = 740;
-    state.timeLeft = 74;
-    [0, 2, 4, 6].forEach((i) => state.found.add(i));
-    state.streak = 4;
-    toast('Four found, six still hiding in the bakery');
+    state.fragments = new Set([0, 1, 2, 3, 4, 5, 6]);
+    renderMark();
+    await startScene(sceneById('toyshop'));
+    state.score = 2860;
+    state.timeLeft = 17;
+    [0, 2, 4, 6, 8, 10].forEach((i) => state.found.add(i));
+    state.streak = 6;
+    state.fever = true;
+    toast('FEVER ×2 — nine still hiding in the toy shop, 17 seconds left', true);
   } else if (kind === 'blitz') {
+    state.fragments = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    renderMark();
     state.mode = 'blitz';
     document.querySelectorAll('#mode-pills button').forEach((b) =>
       b.classList.toggle('active', b.dataset.mode === 'blitz'));
     await startScene(sceneById('supermarket'));
-    state.score = 2130;
-    state.timeLeft = 37;
+    state.score = 3420;
+    state.timeLeft = 29;
     state.blitzScenes = 2;
-    [0, 2, 5, 7, 9].forEach((i) => state.found.add(i));
-    state.streak = 5;
+    [0, 2, 5, 7, 9, 11].forEach((i) => state.found.add(i));
+    state.streak = 6;
     state.fever = true;
     toast('FEVER — points doubled until a miss', true);
-  } else if (kind === 'hint') {
-    await startScene(sceneById('bookshop'));
-    state.score = 1180;
-    state.timeLeft = 19;
-    [0, 2, 4, 6, 8].forEach((i) => state.found.add(i));
-    state.streak = 5;
-    state.fever = true;
-    state.hints = 2;
-    const target = state.scene.diffs[10];
-    state.hintAt = { x: target.x, y: target.y, started: performance.now() - 500 };
-    toast('FEVER ×2 — and a hint pulses near the last shelf', true);
-  } else if (kind === 'complete') {
-    await startScene(sceneById('cafe'));
-    state.scene.diffs.forEach((_, i) => state.found.add(i));
-    state.score = 1640;
-    state.timeLeft = 11;
+  } else if (kind === 'logo') {
+    // Seven fragments home, the eighth just set and still glowing.
+    state.fragments = new Set([0, 1, 2, 3, 4, 5, 6, 7]);
+    renderMark(7);
     state.completed.set('kitchen', 3);
     state.completed.set('bathroom', 3);
     state.completed.set('market', 2);
+    state.completed.set('living', 3);
+    state.completed.set('bakery', 2);
     state.completed.set('cafe', 3);
+    state.completed.set('desk', 2);
+    state.completed.set('bookshop', 3);
+    buildStrip();
+    await startScene(sceneById('bookshop'));
+    state.score = 1980;
+    state.timeLeft = 14;
+    [0, 2, 4, 6, 8, 10].forEach((i) => state.found.add(i));
+    state.streak = 6;
+    state.fever = true;
+    toast('Fragment set: The Hunting Star — 8 of 12 in the mark', true);
+    // Compose the still on the board itself, rooms strip below it.
+    document.querySelector('header').style.display = 'none';
+    document.querySelector('.hud').style.display = 'none';
+    document.querySelector('.timer-track').style.display = 'none';
+    $('stage').style.display = 'none';
+    window.scrollTo(0, 0);
+  } else if (kind === 'complete') {
+    // The twelfth fragment sets and the mark burns whole.
+    state.fragments = new Set(SCENES.map((_, i) => i));
+    renderMark(11);
+    await startScene(sceneById('toyshop'));
+    state.scene.diffs.forEach((_, i) => state.found.add(i));
+    state.score = 5210;
+    state.timeLeft = 9;
+    SCENES.forEach((s) => state.completed.set(s.id, 3));
     buildStrip();
     showOverlay({
-      title: 'Scene complete',
+      title: 'The mark is whole',
       stars: 3,
-      score: 'Score 1640 · time bonus +55',
-      text: 'Corner Cafe gives up all 10 differences. 0 wrong clicks, 0 hints used. Rooms finished: 4 of 12.',
+      score: 'Score 5210 · time bonus +180',
+      text: 'Toy Shop Window gives up all 15 differences. 0 wrong clicks, 0 hints used. Rooms finished: 12 of 12.',
       nextLabel: 'Next scene',
+      fragment: { index: 11, isNew: true, whole: true, justWhole: true },
     });
     state.playing = false;
   }
@@ -660,6 +768,11 @@ async function stageShot(kind) {
 async function runAutotest() {
   const box = $('autotest');
   box.style.display = 'block';
+  // Fragment checks run against a clean board; the player's own
+  // collection is restored before the autotest finishes.
+  const savedFragments = new Set(state.fragments);
+  state.fragments = new Set();
+  renderMark();
   const lines = [];
   let passed = 0;
   let total = 0;
@@ -692,29 +805,43 @@ async function runAutotest() {
   await startScene(sceneById('kitchen'));
   check('classic gentle clock is 120s', state.timeLeft === 120, `${state.timeLeft}s`);
   const d0 = state.scene.diffs[0];
-  check('click on difference finds it', clickPhoto(d0.x, d0.y) === 'found' && remaining() === 7);
+  check('click on difference finds it', clickPhoto(d0.x, d0.y) === 'found' && remaining() === 9);
   const before = state.timeLeft;
-  check('wrong click burns 12s and a heart',
-    clickPhoto(600, 60) === 'miss' && Math.abs(before - state.timeLeft - 12) < 0.01 && state.hearts === 2);
-  check('hint spends one and pulses', useHint() && state.hints === 2 && state.hintAt !== null);
+  check('wrong click burns 15s and a heart',
+    clickPhoto(600, 60) === 'miss' && Math.abs(before - state.timeLeft - 15) < 0.01 && state.hearts === 2);
+  check('hint spends one of two and pulses', useHint() && state.hints === 1 && state.hintAt !== null);
 
   await startScene(sceneById('cafe'));
   check('classic hard clock is 30s', state.timeLeft === 30);
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 6; i++) {
     const d = state.scene.diffs[i];
     clickPhoto(d.x, d.y);
   }
-  check('five in a row lights fever', state.fever === true && state.streak === 5);
+  check('six in a row lights fever', state.fever === true && state.streak === 6);
   const scoreAtFever = state.score;
-  const d5 = state.scene.diffs[5];
+  const d5 = state.scene.diffs[6];
   clickPhoto(d5.x, d5.y);
   check('fever doubles points', state.score - scoreAtFever >= 200, `+${state.score - scoreAtFever}`);
   clickPhoto(600, 60);
-  check('miss extinguishes fever and burns 5s', state.fever === false && state.timeLeft === 25);
+  check('miss extinguishes fever and burns 6s', state.fever === false && state.timeLeft === 24);
 
   await startScene(sceneById('kitchen'));
   state.scene.diffs.forEach((d) => clickPhoto(d.x, d.y));
   check('clearing a room completes it', state.playing === false && state.completed.has('kitchen'));
+  check('clearing a room sets its fragment and persists it',
+    state.fragments.has(0) &&
+    JSON.parse(localStorage.getItem(FRAGMENT_KEY) || '[]').includes(0) &&
+    $('overlay-fragment').textContent.includes(FRAGMENT_NAMES[0]),
+    $('overlay-fragment').textContent);
+  check('board renders twelve fragments with locked outlines',
+    document.querySelectorAll('#board-logo .frag').length === 12 &&
+    document.querySelectorAll('#board-logo .frag.off').length === 11 &&
+    document.querySelectorAll('#frag-grid .frag-chip').length === 12);
+  SCENES.slice(1).forEach((scene) => unlockFragment(scene));
+  check('all twelve fragments make the mark whole',
+    markWhole() && $('board-logo-wrap').classList.contains('whole') &&
+    document.querySelector('#board-logo .logo-rays') !== null &&
+    $('mark-progress').textContent.includes('All twelve')); 
 
   await startScene(sceneById('bathroom'));
   state.timeLeft = 0.01;
@@ -723,13 +850,13 @@ async function runAutotest() {
 
   await setMode('blitz');
   await startScene(sceneById('market'));
-  check('blitz clock is 90s', state.timeLeft === 90);
-  state.timeLeft = 64;
+  check('blitz clock is 75s', state.timeLeft === 75);
+  state.timeLeft = 51;
   const carryScore = state.score;
   state.scene.diffs.forEach((d) => clickPhoto(d.x, d.y));
   await new Promise((r) => setTimeout(r, 60));
   check('blitz rolls to next room keeping clock and score',
-    state.scene.id !== 'market' && Math.abs(state.timeLeft - 64) < 1 && state.score > carryScore,
+    state.scene.id !== 'market' && Math.abs(state.timeLeft - 51) < 1 && state.score > carryScore,
     `now ${state.scene.id} ${state.timeLeft.toFixed(1)}s score ${state.score}`);
 
   await setMode('zen');
@@ -744,6 +871,10 @@ async function runAutotest() {
   setZoom(1, $('panel-left'));
   check('zoom resets', state.zoom === 1 && state.panX === 0 && state.panY === 0);
 
+  state.fragments = savedFragments;
+  saveFragments();
+  renderMark();
+  buildStrip();
   lines.push(`AUTOTEST ${passed === total ? 'PASS' : 'FAIL'} ${passed}/${total}`);
   box.textContent = lines.join('\n');
   document.title = `AUTOTEST ${passed}/${total}`;
@@ -769,6 +900,13 @@ function wireChrome() {
   });
   $('btn-replay').addEventListener('click', () => startScene(state.scene));
   $('btn-next').addEventListener('click', () => startScene(nextScene()));
+  $('btn-reset-mark').addEventListener('click', () => {
+    state.fragments = new Set();
+    saveFragments();
+    renderMark();
+    buildStrip();
+    toast('The fragments scatter. Twelve rooms hold them again.');
+  });
   document.addEventListener('keydown', (event) => {
     const key = event.key.toLowerCase();
     if (key === 'h') { audio.ensure(); useHint(); }
@@ -790,6 +928,7 @@ function wireChrome() {
 }
 
 async function boot() {
+  renderMark();
   buildStrip();
   wireChrome();
   wirePanel($('panel-left'));
@@ -801,5 +940,5 @@ async function boot() {
   if (params.has('autotest')) await runAutotest();
 }
 
-window.Twinlight = { state, clickPhoto, useHint, setMode, startScene, SCENES };
+window.Twinlight = { state, clickPhoto, useHint, setMode, startScene, unlockFragment, SCENES };
 boot();

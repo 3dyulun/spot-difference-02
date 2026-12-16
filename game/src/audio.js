@@ -108,6 +108,21 @@ export class AtelierAudio {
     });
   }
 
+  // A fragment setting into the mark: a soft bell and its shadow.
+  fragment() {
+    this.tone(1046.5, { type: 'triangle', dur: 0.9, vol: 0.16 });
+    this.tone(1567.98, { dur: 0.8, vol: 0.09, delay: 0.09 });
+    this.tone(523.25, { dur: 1.1, vol: 0.08, delay: 0.05 });
+  }
+
+  // The mark made whole: the full ladder, then a held shimmer.
+  markComplete() {
+    [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach((f, i) => {
+      this.tone(f, { type: 'triangle', dur: 1.0, vol: 0.15, delay: i * 0.13 });
+    });
+    this.tone(2093.0, { dur: 1.6, vol: 0.07, delay: 0.8 });
+  }
+
   sceneFailed() {
     [392.0, 329.63, 261.63].forEach((f, i) => {
       this.tone(f, { type: 'triangle', dur: 0.5, vol: 0.14, delay: i * 0.16 });

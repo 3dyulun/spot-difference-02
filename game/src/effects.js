@@ -5,8 +5,11 @@
 // circular patch: a hue swing, a clone-stamp from a neighbouring patch, a
 // soft blur disc, a mirrored patch, a brightness step, a saturation swing,
 // or a small added shape in a warm palette that sits plausibly in the scene.
-// Hidden-tier differences use the same tools at lower strength, so they read
-// as part of the room until you stare straight at them.
+// Hidden-tier differences use the same tools at lower strength, plus a
+// deceptive bench of their own: a patch nudged a few pixels sideways, the
+// same patch shrunk in place, its two halves swapped, a whisper of colour
+// temperature, or a change of grain. They read as part of the room until
+// you stare straight at them, and even then they argue back.
 
 import { PHOTO_W, PHOTO_H } from './scenes.js';
 
@@ -89,6 +92,15 @@ const PIXEL_TOOLS = {
       clamp255(grey + (b - grey) * 2.8 - 30),
     ];
   },
+  // Colour temperature nudged warm, the way lamplight falls on one bottle
+  // and not its neighbour. Barely a change, until you compare twins.
+  tint: (r, g, b) => [clamp255(r * 1.28 + 22), clamp255(g * 1.04 + 4), clamp255(b * 0.62 - 18)],
+  // Grain: a deterministic per-pixel shimmer that roughens a smooth patch
+  // or smooths a rough one, a texture change with no colour change.
+  grain: (r, g, b) => {
+    const n = ((r * 31 + g * 17 + b * 13) % 41) - 20;
+    return [clamp255(r + n * 2.6), clamp255(g + n * 2.6), clamp255(b + n * 2.6)];
+  },
 };
 
 // A whisper of warm tint over a structural patch. Clone and mirror patches
@@ -98,7 +110,7 @@ const PIXEL_TOOLS = {
 function warmTint(ctx, diff) {
   const { x, y, r } = diff;
   const grad = ctx.createRadialGradient(x, y, r * 0.1, x, y, r);
-  const peak = diff.hidden ? 0.16 : 0.24;
+  const peak = diff.hidden ? 0.22 : 0.3;
   grad.addColorStop(0, `rgba(214,138,54,${peak})`);
   grad.addColorStop(1, 'rgba(214,138,54,0)');
   ctx.save();
@@ -147,6 +159,7 @@ function blurPatch(ctx, source, diff) {
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(tiny, x - r, y - r, r * 2, r * 2);
   ctx.restore();
+  warmTint(ctx, diff);
   featherRim(ctx, source, x, y, r);
 }
 
@@ -155,7 +168,7 @@ function blurPatch(ctx, source, diff) {
 // by position so neighbouring scenes do not repeat the same prop.
 function shapePatch(ctx, diff) {
   const { x, y, r } = diff;
-  const s = r * (diff.hidden ? 0.52 : 0.66);
+  const s = r * (diff.hidden ? 0.44 : 0.58);
   const colour = SHAPE_COLOURS[Math.abs(Math.round(x + y)) % SHAPE_COLOURS.length];
   const kind = Math.abs(Math.round(x * 3 + y)) % 4;
   ctx.save();
@@ -163,7 +176,7 @@ function shapePatch(ctx, diff) {
   ctx.shadowBlur = 10;
   ctx.shadowOffsetY = 5;
   ctx.fillStyle = colour;
-  ctx.strokeStyle = 'rgba(255,240,214,0.85)';
+  ctx.strokeStyle = diff.hidden ? 'rgba(255,240,214,0.25)' : 'rgba(255,240,214,0.7)';
   ctx.lineWidth = 3;
   ctx.beginPath();
   if (kind === 0) {
@@ -191,6 +204,46 @@ function shapePatch(ctx, diff) {
   ctx.restore();
 }
 
+// Shift: the patch redrawn a few pixels off its true seat, so an object's
+// edge sits wrong against its shadow. The eye slides over it twice.
+function shiftPatch(ctx, source, diff) {
+  const { x, y, r } = diff;
+  const dx = Math.round(r * 0.42) * (x % 2 === 0 ? 1 : -1);
+  const dy = Math.round(r * 0.3) * (y % 2 === 0 ? -1 : 1);
+  ctx.save();
+  clipDisc(ctx, x, y, r);
+  ctx.drawImage(source, x - r, y - r, r * 2, r * 2, x - r + dx, y - r + dy, r * 2, r * 2);
+  ctx.restore();
+  warmTint(ctx, diff);
+  featherRim(ctx, source, x, y, r);
+}
+
+// Shrink: the patch scaled down in place, an object quietly smaller than
+// its twin, with the room showing around its edges.
+function shrinkPatch(ctx, source, diff) {
+  const { x, y, r } = diff;
+  const k = 0.8;
+  ctx.save();
+  clipDisc(ctx, x, y, r);
+  ctx.drawImage(source, x - r, y - r, r * 2, r * 2, x - r * k, y - r * k, r * 2 * k, r * 2 * k);
+  ctx.restore();
+  warmTint(ctx, diff);
+  featherRim(ctx, source, x, y, r);
+}
+
+// Swap: the patch's left and right halves trade places. Every colour is
+// still the room's own, just standing on the wrong side.
+function swapPatch(ctx, source, diff) {
+  const { x, y, r } = diff;
+  ctx.save();
+  clipDisc(ctx, x, y, r);
+  ctx.drawImage(source, x, y - r, r, r * 2, x - r, y - r, r, r * 2);
+  ctx.drawImage(source, x - r, y - r, r, r * 2, x, y - r, r, r * 2);
+  ctx.restore();
+  warmTint(ctx, diff);
+  featherRim(ctx, source, x, y, r);
+}
+
 export function paintDifference(ctx, source, diff) {
   const strength = diff.hidden ? 0.72 : 0.95;
   if (PIXEL_TOOLS[diff.kind]) {
@@ -199,6 +252,12 @@ export function paintDifference(ctx, source, diff) {
     clonePatch(ctx, source, diff);
   } else if (diff.kind === 'mirror') {
     mirrorPatch(ctx, source, diff);
+  } else if (diff.kind === 'shift') {
+    shiftPatch(ctx, source, diff);
+  } else if (diff.kind === 'shrink') {
+    shrinkPatch(ctx, source, diff);
+  } else if (diff.kind === 'swap') {
+    swapPatch(ctx, source, diff);
   } else if (diff.kind === 'blur') {
     blurPatch(ctx, source, diff);
   } else {

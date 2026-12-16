@@ -32,16 +32,9 @@
 
   header { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
   .brand { display: flex; align-items: center; gap: 12px; }
-  .brand .lamp {
-    width: 40px; height: 40px; border-radius: 50%;
-    background: radial-gradient(circle at 38% 34%, #ffe9b0 0%, var(--gold) 42%, #8a5a1d 100%);
-    box-shadow: 0 0 22px rgba(227,179,78,0.55), inset 0 0 0 3px rgba(60,36,10,0.55);
-    position: relative; flex: none;
-  }
-  .brand .lamp::after {
-    content: ""; position: absolute; inset: 13px; border-radius: 50%;
-    border: 2px solid rgba(60,36,10,0.65);
-  }
+  .brand .lamp { width: 58px; height: 58px; flex: none; }
+  .brand .lamp svg { width: 100%; height: 100%; display: block;
+    filter: drop-shadow(0 0 12px rgba(227,179,78,0.45)); }
   h1 { font-size: 27px; margin: 0; letter-spacing: 0.4px; color: var(--cream); font-weight: 600; }
   h1 .thin { color: var(--gold); font-style: italic; }
   .tagline { font-size: 12.5px; color: var(--ink-dim); font-style: italic; margin-top: 1px; }
@@ -144,6 +137,75 @@
   .overlay-card p { margin: 6px 0; color: var(--ink-dim); font-size: 15px; line-height: 1.45; }
   .overlay-card .score-line { font-size: 20px; color: var(--gold); }
   .overlay-card .row { display: flex; gap: 10px; justify-content: center; margin-top: 16px; }
+  .overlay-logo { width: 180px; height: 180px; margin: 2px auto 0; position: relative; }
+  .overlay-logo svg { width: 100%; height: 100%; display: block; }
+  .overlay-card .fragment-line { color: var(--gold); font-size: 16px; font-style: italic; }
+  .badge {
+    display: none; margin: 10px auto 0; width: fit-content;
+    border: 1px solid var(--gold); border-radius: 999px; padding: 6px 18px;
+    color: #2b1a08; font-weight: 700; font-size: 14.5px; letter-spacing: 0.6px;
+    background: linear-gradient(180deg, #ffe9b0, var(--gold) 55%, var(--bronze));
+    box-shadow: 0 0 24px rgba(227,179,78,0.55);
+  }
+  .badge.show { display: block; }
+
+  /* The Twinlight mark and its twelve fragments */
+  .logo-svg .frag { transform-box: fill-box; transform-origin: center; }
+  .logo-svg .frag.on { filter: drop-shadow(0 0 3px rgba(255,217,138,0.35)); }
+  .logo-svg .frag.just {
+    animation: frag-in 1.15s cubic-bezier(0.2, 1.4, 0.3, 1) both;
+    filter: drop-shadow(0 0 12px rgba(255,217,138,1));
+  }
+  @keyframes frag-in {
+    0% { transform: translateY(-26px) scale(0.4) rotate(-14deg); opacity: 0; }
+    55% { transform: translateY(3px) scale(1.14) rotate(2deg); opacity: 1; }
+    100% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
+  }
+  .logo-svg.complete {
+    filter: drop-shadow(0 0 16px rgba(255,233,176,0.75)) drop-shadow(0 0 38px rgba(227,179,78,0.55));
+  }
+  .logo-svg .logo-rays { transform-origin: 120px 120px; animation: rays-turn 30s linear infinite; }
+  .logo-svg .logo-rays.rev { animation: rays-turn-rev 44s linear infinite; }
+  @keyframes rays-turn { to { transform: rotate(360deg); } }
+  @keyframes rays-turn-rev { to { transform: rotate(-360deg); } }
+  .logo-svg .logo-sparkles { animation: sparkle-pulse 2.6s ease-in-out infinite; }
+  @keyframes sparkle-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+  .logo-wrap { position: relative; overflow: hidden; border-radius: 16px; }
+  .logo-wrap .shine {
+    position: absolute; top: -20%; bottom: -20%; width: 42%; left: -55%;
+    background: linear-gradient(100deg, transparent, rgba(255,243,214,0.55), transparent);
+    transform: skewX(-16deg); pointer-events: none;
+  }
+  .logo-wrap.whole .shine { animation: shine-sweep 3s ease-in-out infinite; }
+  @keyframes shine-sweep {
+    0%, 18% { left: -45%; }
+    58%, 100% { left: 112%; }
+  }
+
+  .mark-board {
+    display: flex; gap: 22px; align-items: center; flex-wrap: wrap;
+    margin: 16px 0 4px; padding: 16px 20px;
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line); border-radius: 16px;
+  }
+  .mark-board .logo-wrap { width: 208px; height: 208px; flex: none;
+    background:
+      radial-gradient(circle at 50% 40%, rgba(255,233,176,0.16), rgba(227,179,78,0.05) 46%, rgba(0,0,0,0.34) 78%);
+    border: 1px solid rgba(227,179,78,0.38);
+    box-shadow: inset 0 0 0 4px rgba(29,18,10,0.55), inset 0 0 0 5px rgba(227,179,78,0.22),
+      0 10px 26px rgba(0,0,0,0.45); }
+  .mark-board .logo-wrap svg { width: 100%; height: 100%; display: block; }
+  .mark-text { flex: 1; min-width: 300px; }
+  .mark-text h3 { margin: 0 0 2px; font-size: 21px; color: var(--cream); font-weight: 600; }
+  .mark-text .mark-progress { color: var(--gold); font-size: 15px; }
+  .mark-text p { margin: 7px 0 11px; color: var(--ink-dim); font-size: 14.5px; line-height: 1.5; }
+  .frag-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 14px; }
+  .frag-chip { font-size: 13.5px; color: rgba(201,178,148,0.55); white-space: nowrap; }
+  .frag-chip .chip-mark { color: rgba(201,178,148,0.4); margin-right: 6px; }
+  .frag-chip.on { color: var(--cream); }
+  .frag-chip.on .chip-mark { color: var(--gold); text-shadow: 0 0 8px rgba(227,179,78,0.8); }
+  .frag-chip .chip-room { color: var(--ink-dim); font-style: italic; font-size: 12.5px; }
+  .mark-reset { margin-top: 12px; font-size: 12.5px; padding: 5px 12px; }
   .primary-btn {
     font-family: inherit; font-size: 15.5px; font-weight: 700; color: #2b1a08;
     background: linear-gradient(180deg, #e9c268, #b07d3c); border: 0;
@@ -195,15 +257,15 @@
 <div id="app">
   <header>
     <div class="brand">
-      <div class="lamp"></div>
+      <div class="lamp" id="brand-logo" title="The Twinlight mark: two truths, and the lie between them"></div>
       <div>
         <h1>Twinlight <span class="thin">Atelier</span></h1>
-        <div class="tagline">Two near-identical pictures, a handful of quiet lies.</div>
+        <div class="tagline">151 quiet lies across twelve rooms. Two truths, one lie between them.</div>
       </div>
     </div>
     <nav class="modes" id="mode-pills" aria-label="Game mode">
       <button data-mode="classic" class="active">Classic</button>
-      <button data-mode="blitz">Blitz 90s</button>
+      <button data-mode="blitz">Blitz 75s</button>
       <button data-mode="zen">Zen</button>
     </nav>
   </header>
@@ -214,7 +276,7 @@
       <div class="scene-stars" id="hud-stars"></div>
     </div>
     <div class="stat remaining">
-      <div class="value" id="hud-remaining">8</div>
+      <div class="value" id="hud-remaining">10</div>
       <div class="label">Still hidden</div>
     </div>
     <div class="stat" id="stat-time">
@@ -234,7 +296,7 @@
       <div class="pips" id="combo-pips"></div>
     </div>
     <div class="spacer"></div>
-    <button class="tool-btn" id="btn-hint">Hint <span class="count" id="hint-count">3</span></button>
+    <button class="tool-btn" id="btn-hint">Hint <span class="count" id="hint-count">2</span></button>
     <button class="tool-btn" id="btn-zoom-out" title="Zoom out">−</button>
     <button class="tool-btn" id="btn-zoom-in" title="Zoom in">+</button>
     <button class="tool-btn" id="btn-mute" title="Sound on or off">Sound on</button>
@@ -254,6 +316,12 @@
     <div class="overlay" id="overlay">
       <div class="overlay-card">
         <h2 id="overlay-title">Scene complete</h2>
+        <div class="overlay-logo logo-wrap" id="overlay-logo-wrap">
+          <div id="overlay-logo"></div>
+          <div class="shine"></div>
+        </div>
+        <p class="fragment-line" id="overlay-fragment"></p>
+        <div class="badge" id="overlay-badge">Keeper of the Twinlight</div>
         <div class="big-stars" id="overlay-stars"></div>
         <p class="score-line" id="overlay-score"></p>
         <p id="overlay-text"></p>
@@ -266,6 +334,20 @@
     <div class="toast" id="toast"></div>
   </main>
 
+  <section class="mark-board" id="mark-board" aria-label="The Twinlight mark collection">
+    <div class="logo-wrap" id="board-logo-wrap">
+      <div id="board-logo"></div>
+      <div class="shine"></div>
+    </div>
+    <div class="mark-text">
+      <h3>The Twinlight Mark</h3>
+      <div class="mark-progress" id="mark-progress"></div>
+      <p>Two lamps, two truths: the left burns as the room was, the right as the room pretends to be. Where their light meets, the lie hides, cracked through the middle, and the lashed arch above is the eye that hunts it. Twelve rooms hold twelve fragments, and the twelve studs light as each lie is brought home. One detail in the mark itself is lying. Find it.</p>
+      <div class="frag-grid" id="frag-grid"></div>
+      <button class="tool-btn mark-reset" id="btn-reset-mark">Scatter the fragments</button>
+    </div>
+  </section>
+
   <div class="strip-head">
     <h3>The Twelve Rooms</h3>
     <span class="progress" id="overall-progress"></span>
@@ -273,7 +355,7 @@
   </div>
   <div class="strip" id="scene-strip"></div>
 
-  <footer>Classic: gentle rooms allow two minutes, hard rooms thirty seconds. A wrong click burns time and a heart. Five finds in a row lights the fever.</footer>
+  <footer>Classic: gentle rooms allow two minutes, hard rooms thirty seconds. A wrong click burns time and a heart. Six finds in a row lights the fever. Hints are scarce, spend them well.</footer>
   <div id="autotest"></div>
 </div>
 <script type="module" src="src/main.js"></script>

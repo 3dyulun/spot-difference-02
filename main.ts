@@ -22,13 +22,28 @@ const TITLE = 'Twinlight Atelier';
 const DESCRIPTION =
   'A spot-the-difference game in twelve warm, photorealistic rooms. ' +
   'Two near-identical pictures sit side by side; the right-hand twin carries ' +
-  '8 to 12 painted differences per room, about a third of them hidden-tier ' +
-  'and subtle. Click either picture to ring a difference on both twins. ' +
+  '10 to 15 painted differences per room, 151 in all, well over half of them ' +
+  'hidden-tier and deceptive: nudged, shrunk, half-swapped, tinted or grained ' +
+  'patches that read as part of the room. Click either picture to ring a ' +
+  'difference on both twins. ' +
   'Classic mode gives gentle rooms two minutes and hard rooms thirty seconds, ' +
-  'with wrong clicks burning time and a heart. Blitz rolls one ninety-second ' +
+  'with wrong clicks burning time and a heart. Blitz rolls one seventy-five-second ' +
   'clock across rooms for a running score. Zen removes the clock entirely. ' +
-  'Five finds in a row lights a FEVER that doubles points until a miss. ' +
-  'Hints pulse near an unfound difference and are earned back every five finds. ' +
+  'Six finds in a row lights a FEVER that doubles points until a miss. ' +
+  'Hints are scarce, two at most, earned back every seven finds. ' +
+  'Every room holds one fragment of the Twinlight crest, a mark with a ' +
+  'meaning: two lamps are the two versions of every room, the First Truth ' +
+  'and the Altered Twin, the cracked lens where their light overlaps is ' +
+  'the Hidden Lie between them, and the lashed arch above is the eyelid ' +
+  'of the hunting eye. One detail in the mark itself is lying, for ' +
+  'players who look closely. Drawn as twelve layered vector pieces inside ' +
+  'a medallion ring whose twelve studs light as each room is cleared: ' +
+  'clearing a room sets its ' +
+  'fragment into the collection board with a reveal animation, locked ' +
+  'fragments wait as faint dashed outlines, progress persists in ' +
+  'localStorage, and all twelve gathered make the mark burn whole with ' +
+  'counter-turning rays, pulsing sparkles, a shine sweep and the Keeper of ' +
+  'the Twinlight badge. ' +
   'Scroll or use the buttons to zoom from 1.3x to 3.4x and drag to pan, ' +
   'with soft synthesised WebAudio chimes and an ambient chord throughout.';
 const HOW_TO_PLAY =
@@ -37,21 +52,23 @@ const HOW_TO_PLAY =
   'they differ, on either picture. The counter shows how many differences ' +
   'are still hidden. Wrong clicks cost seconds and a heart in Classic and ' +
   'Blitz. Press H or the Hint button for a pulse near a remaining ' +
-  'difference. Keys: H hint, + and - zoom, 0 resets the view, arrow keys ' +
+  'difference. Clearing a room sets its fragment into the Twinlight Mark ' +
+  'board; gather all twelve fragments to make the mark whole. ' +
+  'Keys: H hint, + and - zoom, 0 resets the view, arrow keys ' +
   'pan while zoomed, M mutes.';
 const SCENE_LIST = [
-  'Morning Kitchen (1 star, 120s, 8 differences)',
-  'Porcelain Bath (1 star, 120s, 8 differences)',
-  'Lantern Market (2 stars, 120s, 9 differences)',
-  'Reading Room (2 stars, 120s, 9 differences)',
-  'Golden Bakery (2 stars, 120s, 10 differences)',
-  'Corner Cafe (3 stars, 30s, 10 differences)',
-  'The Writing Desk (3 stars, 30s, 10 differences)',
-  'Old Bookshop (3 stars, 30s, 11 differences)',
-  'Glass Greenhouse (3 stars, 30s, 10 differences)',
-  'Barber Chair (3 stars, 30s, 10 differences)',
-  'Night Supermarket (4 stars, 30s, 12 differences)',
-  'Toy Shop Window (4 stars, 30s, 12 differences)',
+  'Morning Kitchen (1 star, 120s, 10 differences)',
+  'Porcelain Bath (1 star, 120s, 10 differences)',
+  'Lantern Market (2 stars, 120s, 12 differences)',
+  'Reading Room (2 stars, 120s, 12 differences)',
+  'Golden Bakery (2 stars, 120s, 12 differences)',
+  'Corner Cafe (3 stars, 30s, 13 differences)',
+  'The Writing Desk (3 stars, 30s, 13 differences)',
+  'Old Bookshop (3 stars, 30s, 13 differences)',
+  'Glass Greenhouse (3 stars, 30s, 13 differences)',
+  'Barber Chair (3 stars, 30s, 13 differences)',
+  'Night Supermarket (4 stars, 30s, 15 differences)',
+  'Toy Shop Window (4 stars, 30s, 15 differences)',
 ];
 
 function treeStats(dir: string): { files: number; bytes: number } {
