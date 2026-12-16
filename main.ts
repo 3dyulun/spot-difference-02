@@ -1,23 +1,16 @@
-// Twinlight Atelier — Spot the Difference, hand-in program (Node 22, standard
-// library only). The game itself is the static site under game/: twelve
-// photorealistic twin pictures with programmatic differences, all local. This program copies
-// game/ and screenshots/ beside this file into /output (MAKEFUN_OUTPUT_DIR
-// stands in for /output outside the grader) and writes /output/dossier.json
-// with the vendored make.fun library, exactly as the kit requires.
+// Twinlight Atelier hand-in.
 //
-// Local check:  mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
-// Play locally: serve game/ with any static server and open index.html.
+// Copies game/ and screenshots/ from this repository into the output
+// directory (MAKEFUN_OUTPUT_DIR, or /output in the grader) and writes
+// dossier.json there with buildDossier from the kit vendor library.
+// Node standard library only; run with: node main.ts
 
-import { cpSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { cpSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
+import { buildDossier } from './vendor/makefun-game.ts';
 
-const repoRoot = fileURLToPath(new URL('.', import.meta.url));
-const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-
-// The scorer's caps: dossier text, screenshot count and size, game tree size.
-const caps: DossierCaps = {
+const CAPS = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
   game_max_files: 993,
@@ -25,13 +18,49 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 
-function countTree(dir: string): { files: number; bytes: number } {
+const TITLE = 'Twinlight Atelier';
+const DESCRIPTION =
+  'A spot-the-difference game in twelve warm, photorealistic rooms. ' +
+  'Two near-identical pictures sit side by side; the right-hand twin carries ' +
+  '8 to 12 painted differences per room, about a third of them hidden-tier ' +
+  'and subtle. Click either picture to ring a difference on both twins. ' +
+  'Classic mode gives gentle rooms two minutes and hard rooms thirty seconds, ' +
+  'with wrong clicks burning time and a heart. Blitz rolls one ninety-second ' +
+  'clock across rooms for a running score. Zen removes the clock entirely. ' +
+  'Five finds in a row lights a FEVER that doubles points until a miss. ' +
+  'Hints pulse near an unfound difference and are earned back every five finds. ' +
+  'Scroll or use the buttons to zoom from 1.3x to 3.4x and drag to pan, ' +
+  'with soft synthesised WebAudio chimes and an ambient chord throughout.';
+const HOW_TO_PLAY =
+  'Pick a room from the strip, sorted by difficulty stars. Compare the ' +
+  'original on the left with the twin on the right and click a spot where ' +
+  'they differ, on either picture. The counter shows how many differences ' +
+  'are still hidden. Wrong clicks cost seconds and a heart in Classic and ' +
+  'Blitz. Press H or the Hint button for a pulse near a remaining ' +
+  'difference. Keys: H hint, + and - zoom, 0 resets the view, arrow keys ' +
+  'pan while zoomed, M mutes.';
+const SCENE_LIST = [
+  'Morning Kitchen (1 star, 120s, 8 differences)',
+  'Porcelain Bath (1 star, 120s, 8 differences)',
+  'Lantern Market (2 stars, 120s, 9 differences)',
+  'Reading Room (2 stars, 120s, 9 differences)',
+  'Golden Bakery (2 stars, 120s, 10 differences)',
+  'Corner Cafe (3 stars, 30s, 10 differences)',
+  'The Writing Desk (3 stars, 30s, 10 differences)',
+  'Old Bookshop (3 stars, 30s, 11 differences)',
+  'Glass Greenhouse (3 stars, 30s, 10 differences)',
+  'Barber Chair (3 stars, 30s, 10 differences)',
+  'Night Supermarket (4 stars, 30s, 12 differences)',
+  'Toy Shop Window (4 stars, 30s, 12 differences)',
+];
+
+function treeStats(dir: string): { files: number; bytes: number } {
   let files = 0;
   let bytes = 0;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
-      const sub = countTree(path);
+      const sub = treeStats(path);
       files += sub.files;
       bytes += sub.bytes;
     } else if (entry.isFile()) {
@@ -42,28 +71,36 @@ function countTree(dir: string): { files: number; bytes: number } {
   return { files, bytes };
 }
 
-mkdirSync(outputDir, { recursive: true });
-cpSync(join(repoRoot, 'game'), join(outputDir, 'game'), { recursive: true });
-mkdirSync(join(outputDir, 'screenshots'), { recursive: true });
-if (existsSync(join(repoRoot, 'screenshots'))) {
-  cpSync(join(repoRoot, 'screenshots'), join(outputDir, 'screenshots'), { recursive: true });
+function main(): void {
+  const repoDir = dirname(fileURLToPath(import.meta.url));
+  const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+  mkdirSync(outDir, { recursive: true });
+
+  const gameDir = join(repoDir, 'game');
+  const shotsDir = join(repoDir, 'screenshots');
+  cpSync(gameDir, join(outDir, 'game'), { recursive: true });
+  cpSync(shotsDir, join(outDir, 'screenshots'), { recursive: true });
+
+  const game = treeStats(gameDir);
+  const shots = treeStats(shotsDir);
+  if (game.files > CAPS.game_max_files) {
+    throw new Error(`game has ${game.files} files, over the ${CAPS.game_max_files} cap`);
+  }
+  if (game.bytes > CAPS.game_max_bytes) {
+    throw new Error(`game is ${game.bytes} bytes, over the ${CAPS.game_max_bytes} cap`);
+  }
+
+  const dossier = buildDossier(outDir, CAPS);
+  writeFileSync(join(outDir, 'dossier.json'), dossier);
+
+  console.log(`${TITLE} — ${DESCRIPTION}`);
+  console.log(`How to play: ${HOW_TO_PLAY}`);
+  console.log(`Scenes: ${SCENE_LIST.join('; ')}`);
+  console.log(
+    `Hand-in summary: game ${game.files} files, ${game.bytes} bytes; ` +
+    `screenshots ${shots.files} files, ${shots.bytes} bytes; ` +
+    `dossier.json ${dossier.length} bytes written to ${outDir}`,
+  );
 }
 
-try {
-  const dossier = buildDossier(outputDir, caps);
-  writeFileSync(join(outputDir, 'dossier.json'), dossier);
-  const gameTree = countTree(join(outputDir, 'game'));
-  const shots = readdirSync(join(outputDir, 'screenshots')).filter((name) => !name.startsWith('.'));
-  console.log(
-    'Twinlight Atelier handed in: ' + gameTree.files + ' game files (' + gameTree.bytes +
-    ' bytes), ' + shots.length + ' screenshots (' + shots.sort().join(', ') +
-    '), dossier.json ' + Buffer.byteLength(dossier) + ' bytes.',
-  );
-} catch (err) {
-  if (err instanceof DossierError) {
-    console.error('Twinlight Atelier hand-in refused: ' + err.message);
-    process.exitCode = 1;
-  } else {
-    throw err;
-  }
-}
+main();

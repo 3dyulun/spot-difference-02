@@ -1,65 +1,120 @@
-// WebAudio synth sounds only: chimes, buzzes and a small win fanfare. No audio files.
-let ctx = null;
-let muted = false;
-let unlocked = false;
-export function unlockAudio() { unlocked = true; ensureAudio(); }
-export function isMuted() { return muted; }
-export function toggleMute() { muted = !muted; return muted; }
-function ensureAudio() {
-  if (!ctx) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (AC) ctx = new AC();
+// Soft WebAudio sound for the atelier: no audio files, everything is
+// synthesised. A warm ambient chord sits under the game, finds chime up a
+// little pentatonic ladder as the combo grows, and a miss lands as a low
+// wooden knock. The mute toggle silences the master gain.
+
+const LADDER = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
+
+export class AtelierAudio {
+  constructor() {
+    this.ctx = null;
+    this.master = null;
+    this.muted = false;
+    this.ambientNodes = [];
   }
-  if (ctx && ctx.state === 'suspended') ctx.resume();
-  return ctx;
-}
-function tone(freq, at, dur, type, gain) {
-  if (muted || !unlocked || !ensureAudio()) return;
-  const osc = ctx.createOscillator();
-  const amp = ctx.createGain();
-  const t = ctx.currentTime + at;
-  osc.type = type; osc.frequency.setValueAtTime(freq, t);
-  amp.gain.setValueAtTime(gain, t);
-  amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  osc.connect(amp); amp.connect(ctx.destination);
-  osc.start(t); osc.stop(t + dur + 0.02);
-}
-export function playFind(streak) {
-  const base = 660 + Math.min(streak, 6) * 60;
-  tone(base, 0, 0.16, 'sine', 0.16);
-  tone(base * 1.335, 0.07, 0.18, 'sine', 0.15);
-  tone(base * 2, 0.14, 0.24, 'triangle', 0.12);
-}
-export function playWrong() {
-  tone(180, 0, 0.22, 'sawtooth', 0.07);
-  tone(138, 0.05, 0.26, 'sawtooth', 0.06);
-}
-export function playHint() {
-  tone(1180, 0, 0.14, 'sine', 0.10);
-  tone(1560, 0.09, 0.2, 'sine', 0.09);
-}
-export function playClick() { tone(520, 0, 0.07, 'triangle', 0.08); }
-export function playTick() { tone(980, 0, 0.06, 'square', 0.035); }
-export function playWin() {
-  [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, i * 0.11, 0.34, 'triangle', 0.14));
-}
-export function playFever() {
-  [880, 1108, 1318, 1760].forEach((f, i) => tone(f, i * 0.06, 0.22, 'triangle', 0.12));
-}
-// A soft atelier ambience: slow warm chords under the hunt, started on the
-// first user gesture and silenced with the mute button.
-let ambienceTimer = null;
-export function startAmbience() {
-  if (ambienceTimer || !ensureAudio()) return;
-  const chords = [[261, 329, 392], [220, 261, 329], [174, 220, 261], [196, 246, 293]];
-  let step = 0;
-  const play = () => {
-    if (!muted) chords[step % chords.length].forEach((f) => tone(f, 0, 3.8, 'sine', 0.022));
-    step += 1;
-  };
-  play();
-  ambienceTimer = setInterval(play, 4000);
-}
-export function playLose() {
-  [392, 330, 262].forEach((f, i) => tone(f, i * 0.16, 0.3, 'triangle', 0.11));
+
+  // Browsers only allow audio after a gesture, so the context is built
+  // lazily on the first click or key press.
+  ensure() {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      return true;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    this.ctx = new AC();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.muted ? 0 : 0.5;
+    this.master.connect(this.ctx.destination);
+    this.startAmbient();
+    return true;
+  }
+
+  setMuted(muted) {
+    this.muted = muted;
+    if (this.master) {
+      this.master.gain.linearRampToValueAtTime(muted ? 0 : 0.5, this.ctx.currentTime + 0.15);
+    }
+  }
+
+  // A slow-breathing F major add9 pad, quiet enough to think over.
+  startAmbient() {
+    const notes = [174.61, 261.63, 349.23, 392.0];
+    for (const freq of notes) {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0.016;
+      const lfo = this.ctx.createOscillator();
+      lfo.frequency.value = 0.07 + Math.random() * 0.05;
+      const lfoGain = this.ctx.createGain();
+      lfoGain.gain.value = 0.008;
+      lfo.connect(lfoGain);
+      lfoGain.connect(gain.gain);
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start();
+      lfo.start();
+      this.ambientNodes.push(osc, lfo);
+    }
+  }
+
+  tone(freq, { type = 'sine', dur = 0.35, vol = 0.18, delay = 0 } = {}) {
+    if (!this.ensure()) return;
+    const t0 = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0, t0);
+    gain.gain.linearRampToValueAtTime(vol, t0 + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(gain);
+    gain.connect(this.master);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.05);
+  }
+
+  // Each find climbs one rung of the ladder, so a long streak literally
+  // sounds higher. Fever adds a bright octave shimmer on top.
+  find(streak, fever) {
+    const rung = LADDER[Math.min(streak, LADDER.length - 1)];
+    this.tone(rung, { dur: 0.4, vol: 0.2 });
+    this.tone(rung * 2, { dur: 0.25, vol: 0.06, delay: 0.02 });
+    if (fever) this.tone(rung * 3, { type: 'triangle', dur: 0.5, vol: 0.08, delay: 0.05 });
+  }
+
+  miss() {
+    this.tone(130.81, { type: 'triangle', dur: 0.22, vol: 0.22 });
+    this.tone(98.0, { type: 'sine', dur: 0.3, vol: 0.18, delay: 0.03 });
+  }
+
+  hint() {
+    this.tone(1567.98, { dur: 0.5, vol: 0.1 });
+    this.tone(2093.0, { dur: 0.6, vol: 0.07, delay: 0.12 });
+  }
+
+  feverIgnite() {
+    [659.25, 783.99, 987.77, 1318.51].forEach((f, i) => {
+      this.tone(f, { type: 'triangle', dur: 0.45, vol: 0.14, delay: i * 0.07 });
+    });
+  }
+
+  sceneComplete(stars) {
+    const base = [523.25, 659.25, 783.99, 1046.5];
+    base.slice(0, 2 + stars).forEach((f, i) => {
+      this.tone(f, { dur: 0.7, vol: 0.16, delay: i * 0.11 });
+    });
+  }
+
+  sceneFailed() {
+    [392.0, 329.63, 261.63].forEach((f, i) => {
+      this.tone(f, { type: 'triangle', dur: 0.5, vol: 0.14, delay: i * 0.16 });
+    });
+  }
+
+  tick() {
+    this.tone(1174.66, { dur: 0.08, vol: 0.07 });
+  }
 }

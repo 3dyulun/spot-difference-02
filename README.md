@@ -1,86 +1,62 @@
+# Twinlight Atelier
+
 [![make.fun](https://make.fun/badge/best-spot-the-difference-game-20261216-0400.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261216-0400)
 [![rank](https://make.fun/badge/best-spot-the-difference-game-20261216-0400/3dyulun/spot-difference-02/rank.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261216-0400)
 [![reward](https://make.fun/badge/best-spot-the-difference-game-20261216-0400/3dyulun/spot-difference-02/reward.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261216-0400)
 
-# Twinlight Atelier — Spot the Difference
+A spot-the-difference game set in twelve warm, photorealistic rooms: a morning
+kitchen, a golden bakery, an old bookshop, a night supermarket, a toy shop
+window and more. Two near-identical pictures sit side by side. The right-hand
+twin carries 8 to 12 painted differences, about a third of them hidden-tier
+and deliberately subtle: a hue swing, a clone-stamped patch, a soft blur disc,
+a mirrored detail, a small added shape that almost belongs. Click either
+picture to ring a difference on both twins, and watch the counter of how many
+are still hiding.
 
-A photorealistic spot-the-difference game set in everyday places. Twelve twin
-pictures hang side by side in the atelier — a kitchen counter, a bathroom
-shelf, a street market stall, a cosy living room, a bakery counter, a café
-table, a cluttered desk, an old bookshop, a greenhouse bench, a barber shop,
-a supermarket aisle and a vintage toy shop — and the right-hand twin is
-never quite the same as the original. Each scene is one local photo; the differences are small
-programmatic edits applied on canvas at exact coordinates, feathered so
-their edges vanish. No audio files, no network: everything ships locally.
+## Modes
 
-## How it plays
+- **Classic** — each room has its own clock. Gentle rooms (1 to 2 stars) allow
+  two minutes; hard rooms (3 stars and up) allow thirty seconds flat. A wrong
+  click burns 12 seconds in a gentle room or 5 seconds in a hard one, and costs
+  one of three hearts.
+- **Blitz** — one ninety-second clock rolls across rooms while the score keeps
+  climbing. Clear a room and the next one opens on the same clock.
+- **Zen** — no clock, no penalty, just looking.
 
-- Three modes: Classic against the scene clock, Blitz with one shared
-  90-second clock rolling scene to scene for a running total, and Zen with
-  no clock and no hearts. The Classic clock is tight by design: scenes
-  under 3 stars get two minutes, scenes at 3 stars and up get half a
-  minute, and every scene card shows its limit before you start.
-- Click or tap a difference in either picture to ring it on both twins, with a
-  sparkle burst, a score popup and a combo counter for finds in a row. A
-  combo of five turns FEVER and doubles every find until a wrong click.
-- The big counter always shows how many you have found and how many remain.
-- Each of the twelve scenes hides 8 to 12 differences, drawn from a larger
-  pool of 155 and shuffled every run, so a replay is a fresh hunt. The strip
-  under the twins runs in a rising difficulty ramp, easiest first.
-- The differences are deceptive on purpose: one jar in a row tinted, a
-  spatula quietly gone, bananas a shade paler, a knob a touch dimmer. At a
-  glance the twins look identical — only careful scanning gives them away.
-  Hover for the magnifier.
-- A third of every hunt is the hidden tier, buried in everyday patterns:
-  one tile in the backsplash grid, one spice jar among nine, one price tag
-  on the shelf edge, one tile on the monitor, one book spine on the shelf.
-  Hidden finds pay a 100-point bonus, and hints hunt them first.
-- Wrong clicks cost a heart and 40 points, plus 12 seconds on a two-minute
-  scene or 5 seconds on a half-minute scene in Classic, 6 seconds of the
-  shared clock in Blitz, and nothing in Zen. Three hearts to start.
-- A hint pulses rings on both pictures around one remaining hidden
-  difference and costs 150 points. Every five finds earns a hint back, up to
-  three in hand, so a hot streak refills itself.
-- Beat the clock for a time bonus (5 points per second to spare on a
-  two-minute scene, 20 on a half-minute scene), hunt clean for a
-  no-mistake bonus, and earn up to three stars per scene. Run out of time
-  or hearts and the scene ends.
-- Pick any scene from the two-row strip under the pictures; finished scenes
-  earn a star. Scroll to zoom the magnifier lens, and a soft atelier
-  ambience plays under the hunt once sound is unlocked.
+## The fever, hints and zoom
 
-## Controls
+Five finds in a row without a miss lights the **FEVER**: points double until
+the next miss puts it out, and the combo pips in the HUD fill as you climb.
+Hints pulse in rings near an unfound difference; you carry at most three, and
+one is earned back every five finds. Scroll over a picture or use the + and −
+buttons to zoom from 1.3x to 3.4x, then drag to pan, like leaning in with a
+magnifier. Finishing a room earns one to three stars based on misses and
+hints used, plus a time bonus in Classic. Soft WebAudio chimes climb a
+pentatonic ladder as your streak grows, over a quiet ambient chord; the Sound
+button mutes it all. No audio files, no network requests, no libraries.
 
-- Mouse or touch: click a difference, buttons, scene cards and mode pills
-- Scroll wheel zooms the magnifier lens
-- `H` hint, `P` pause, `R` restart, `B` switch mode, `1`–`9` choose scene, `M` mute, `Enter` next scene
+## How to play
 
-## Run it
+Pick a room from the strip at the bottom, sorted by difficulty stars, with
+each card showing its time limit and how many differences it hides. Compare
+the original on the left with the twin on the right and click where they
+differ. Keyboard: **H** for a hint, **+** and **−** to zoom, **0** to reset
+the view, arrow keys to pan while zoomed, **M** to mute.
 
-Serve the `game/` folder with any static server and open `index.html` in
-desktop Chrome, for example `python3 -m http.server --directory game` and then
-visit the local address it prints. It also plays offline from the files alone.
+## Run it locally
 
-Hand-in check: `mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts` copies
-`game/` and `screenshots/` into `out/` and writes `out/dossier.json`.
-Add `?autotest=1` to the game URL to run the built-in logic check, which
-proves every scene is winnable through the real marking path.
+Serve the `game/` folder with any static file server and open it in desktop
+Chrome, for example:
 
-## Files
+```sh
+cd game && python3 -m http.server 8080
+# then open http://localhost:8080
+```
 
-- `game/index.html` — page shell, loads only local files
-- `game/src/config.js` — layout and tuning constants
-- `game/src/scenes.js` — the twelve scenes, photo paths and difference pools
-- `game/photos/` — the twelve photorealistic scene photos
-- `game/src/photo.js` — photo panels and the programmatic difference edits
-- `game/src/art.js` — code-drawn painters, fallback if a photo fails to load
-- `game/src/world.js` — game state and rules: marking, hints, timer, win/lose
-- `game/src/render.js` — HUD, twin panels, found rings, scene strip, overlays
-- `game/src/input.js` — mouse, touch and keyboard
-- `game/src/particles.js` — sparkle bursts, score popups, wrong-click marks
-- `game/src/audio.js` — WebAudio synth sounds, no audio files
-- `game/src/shots.js` — screenshot staging and the logic autopilot
-- `game/src/random.js` — seeded shuffling for replayable hunts
-- `game/src/main.js` — boot, canvas sizing and the frame loop
-- `main.ts` — hand-in program writing the dossier
-- `screenshots/` — four real renders of the game, cover first
+Add `?autotest=1` to the URL to watch the game play itself: it verifies every
+recorded difference changes the twin's pixels, then exercises finds, wrong
+clicks, hints, fever, winning, losing, blitz rollover, zen and zoom, and
+prints a PASS line for each check.
+
+Hand-in: `mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts` copies `game/`
+and `screenshots/` into `out/` and writes `out/dossier.json`.

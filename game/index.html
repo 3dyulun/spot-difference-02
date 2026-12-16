@@ -1,18 +1,281 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Twinlight Atelier — Spot the Difference</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #241611; }
-  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
-  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root {
+    --ink: #f3e7d3;
+    --ink-dim: #c9b294;
+    --bg: #1d120a;
+    --panel: #2b1a10;
+    --panel-2: #38220f;
+    --bronze: #b07d3c;
+    --gold: #e3b34e;
+    --cream: #f7ecd7;
+    --rust: #c25e3a;
+    --line: rgba(227, 179, 78, 0.28);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background:
+      radial-gradient(1100px 520px at 50% -120px, #4a2c14 0%, rgba(74,44,20,0) 62%),
+      radial-gradient(800px 500px at 90% 110%, #3a2010 0%, rgba(58,32,16,0) 60%),
+      var(--bg);
+    color: var(--ink);
+    font-family: Georgia, "Times New Roman", serif;
+    min-height: 100vh;
+  }
+  #app { max-width: 1280px; margin: 0 auto; padding: 12px 16px 14px; }
+
+  header { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand .lamp {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: radial-gradient(circle at 38% 34%, #ffe9b0 0%, var(--gold) 42%, #8a5a1d 100%);
+    box-shadow: 0 0 22px rgba(227,179,78,0.55), inset 0 0 0 3px rgba(60,36,10,0.55);
+    position: relative; flex: none;
+  }
+  .brand .lamp::after {
+    content: ""; position: absolute; inset: 13px; border-radius: 50%;
+    border: 2px solid rgba(60,36,10,0.65);
+  }
+  h1 { font-size: 27px; margin: 0; letter-spacing: 0.4px; color: var(--cream); font-weight: 600; }
+  h1 .thin { color: var(--gold); font-style: italic; }
+  .tagline { font-size: 12.5px; color: var(--ink-dim); font-style: italic; margin-top: 1px; }
+
+  .modes { display: flex; gap: 6px; margin-left: auto; background: rgba(0,0,0,0.32);
+    border: 1px solid var(--line); border-radius: 999px; padding: 4px; }
+  .modes button {
+    font-family: inherit; font-size: 14.5px; color: var(--ink-dim);
+    background: transparent; border: 0; border-radius: 999px;
+    padding: 7px 16px; cursor: pointer; letter-spacing: 0.3px;
+  }
+  .modes button.active {
+    background: linear-gradient(180deg, #e9c268, #b07d3c);
+    color: #2b1a08; font-weight: 700;
+    box-shadow: 0 2px 10px rgba(227,179,78,0.35);
+  }
+  .modes button:hover:not(.active) { color: var(--cream); }
+
+  .hud {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    margin: 12px 0 10px; padding: 9px 14px;
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line); border-radius: 14px;
+  }
+  .hud .scene-name { font-size: 19px; color: var(--cream); }
+  .hud .scene-stars { color: var(--gold); font-size: 15px; letter-spacing: 2px; }
+  .stat { text-align: center; min-width: 74px; }
+  .stat .value { font-size: 21px; color: var(--cream); line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .stat .label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 1.6px; color: var(--ink-dim); }
+  .stat.remaining .value { color: var(--gold); font-size: 25px; font-weight: 700; }
+  .stat.urgent .value { color: #ff8a5c; }
+  .hearts { font-size: 18px; letter-spacing: 3px; color: var(--rust); min-width: 76px; text-align: center; }
+  .hearts .lost { color: rgba(201,178,148,0.3); }
+  .combo { min-width: 118px; text-align: center; }
+  .combo .flame { font-size: 15px; color: var(--ink-dim); letter-spacing: 0.4px; }
+  .combo.fever .flame { color: #ffb347; font-weight: 700; text-shadow: 0 0 12px rgba(255,150,50,0.8); }
+  .combo .pips { display: flex; gap: 4px; justify-content: center; margin-top: 3px; }
+  .combo .pip { width: 16px; height: 5px; border-radius: 3px; background: rgba(201,178,148,0.25); }
+  .combo .pip.on { background: var(--gold); }
+  .combo.fever .pip.on { background: #ff9a3c; box-shadow: 0 0 8px rgba(255,150,50,0.8); }
+
+  .hud .spacer { flex: 1; }
+  .tool-btn {
+    font-family: inherit; font-size: 14px; color: var(--cream);
+    background: rgba(0,0,0,0.3); border: 1px solid var(--line);
+    border-radius: 10px; padding: 8px 13px; cursor: pointer;
+  }
+  .tool-btn:hover:not(:disabled) { border-color: var(--gold); color: #fff6e3; }
+  .tool-btn:disabled { opacity: 0.38; cursor: default; }
+  .tool-btn .count { color: var(--gold); font-weight: 700; }
+
+  .timer-track { height: 7px; border-radius: 4px; background: rgba(0,0,0,0.45);
+    border: 1px solid rgba(227,179,78,0.18); overflow: hidden; margin: 0 2px 10px; }
+  .timer-fill { height: 100%; width: 100%; border-radius: 4px;
+    background: linear-gradient(90deg, #b07d3c, var(--gold), #ffe9b0);
+    transition: width 0.12s linear; }
+  .timer-fill.low { background: linear-gradient(90deg, #a03d24, #e0703c, #ffb347); }
+
+  .stage { position: relative; display: flex; gap: 14px; }
+  .panel-wrap { flex: 1; min-width: 0; }
+  .panel-label {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 12px; text-transform: uppercase; letter-spacing: 2.2px;
+    color: var(--ink-dim); padding: 0 3px 5px;
+  }
+  .panel-label .side-note { letter-spacing: 0.4px; text-transform: none; font-style: italic; font-size: 12.5px; }
+  .panel {
+    position: relative; overflow: hidden; border-radius: 12px;
+    border: 2px solid rgba(176,125,60,0.55);
+    box-shadow: 0 14px 34px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(0,0,0,0.6);
+    background: #120a05; aspect-ratio: 1216 / 1024; cursor: crosshair;
+    touch-action: none; user-select: none;
+  }
+  .panel.zoomed { cursor: grab; }
+  .panel.dragging { cursor: grabbing; }
+  .zoom-layer { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+  .zoom-layer canvas { display: block; width: 100%; height: 100%; }
+  .panel.shake { animation: shake 0.34s ease; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    55% { transform: translateX(5px); }
+    80% { transform: translateX(-3px); }
+  }
+
+  .overlay {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(18,10,4,0.55); backdrop-filter: blur(2px); z-index: 5; border-radius: 12px;
+  }
+  .overlay.show { display: flex; }
+  .overlay-card {
+    background: linear-gradient(180deg, #43300f, #2b1a10);
+    border: 1px solid var(--gold); border-radius: 18px;
+    padding: 26px 38px; text-align: center; max-width: 440px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.7);
+  }
+  .overlay-card h2 { margin: 0 0 4px; font-size: 30px; color: var(--cream); }
+  .overlay-card .big-stars { font-size: 38px; color: var(--gold); letter-spacing: 8px; margin: 6px 0; }
+  .overlay-card .big-stars .dim { color: rgba(201,178,148,0.3); }
+  .overlay-card p { margin: 6px 0; color: var(--ink-dim); font-size: 15px; line-height: 1.45; }
+  .overlay-card .score-line { font-size: 20px; color: var(--gold); }
+  .overlay-card .row { display: flex; gap: 10px; justify-content: center; margin-top: 16px; }
+  .primary-btn {
+    font-family: inherit; font-size: 15.5px; font-weight: 700; color: #2b1a08;
+    background: linear-gradient(180deg, #e9c268, #b07d3c); border: 0;
+    border-radius: 11px; padding: 10px 20px; cursor: pointer;
+  }
+  .primary-btn:hover { filter: brightness(1.08); }
+
+  .toast {
+    position: absolute; left: 50%; top: 16px; transform: translateX(-50%) translateY(-8px);
+    background: rgba(29,18,10,0.92); border: 1px solid var(--gold); color: var(--cream);
+    border-radius: 999px; padding: 8px 20px; font-size: 15px; opacity: 0;
+    transition: opacity 0.25s ease, transform 0.25s ease; pointer-events: none; z-index: 6;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.fever-toast { border-color: #ff9a3c; color: #ffd9a0; font-weight: 700; }
+
+  .strip-head {
+    display: flex; align-items: baseline; gap: 14px; margin: 14px 2px 7px;
+  }
+  .strip-head h3 { margin: 0; font-size: 15px; letter-spacing: 2px; text-transform: uppercase; color: var(--ink-dim); font-weight: 600; }
+  .strip-head .progress { font-size: 13.5px; color: var(--gold); }
+  .strip-head .keys { margin-left: auto; font-size: 12.5px; color: rgba(201,178,148,0.75); font-style: italic; }
+  .strip {
+    display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 8px;
+    scrollbar-width: thin; scrollbar-color: var(--bronze) transparent;
+  }
+  .scene-card {
+    flex: none; width: 148px; text-align: left; cursor: pointer;
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line); border-radius: 12px; padding: 6px;
+    font-family: inherit; color: var(--ink);
+  }
+  .scene-card:hover { border-color: var(--gold); }
+  .scene-card.active { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 8px 20px rgba(0,0,0,0.5); }
+  .scene-card img { width: 100%; height: 74px; object-fit: cover; border-radius: 8px; display: block; }
+  .scene-card .card-name { font-size: 13.5px; color: var(--cream); margin: 6px 2px 1px; white-space: nowrap; overflow: hidden; }
+  .scene-card .card-meta { display: flex; justify-content: space-between; font-size: 12px; margin: 0 2px 2px; }
+  .scene-card .card-stars { color: var(--gold); letter-spacing: 1px; }
+  .scene-card .card-time { color: var(--ink-dim); }
+  .scene-card .card-done { color: #e9c268; }
+
+  footer { margin-top: 6px; font-size: 12.5px; color: rgba(201,178,148,0.7); font-style: italic; text-align: center; }
+  #autotest { display: none; white-space: pre-wrap; font-family: monospace; font-size: 13px;
+    background: #120a05; border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-top: 12px; }
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Twinlight Atelier spot the difference game. Click a difference in either picture to ring it."></canvas>
-<p id="status" role="status" aria-live="polite"></p>
-<script type="module" src="./src/main.js"></script>
+<div id="app">
+  <header>
+    <div class="brand">
+      <div class="lamp"></div>
+      <div>
+        <h1>Twinlight <span class="thin">Atelier</span></h1>
+        <div class="tagline">Two near-identical pictures, a handful of quiet lies.</div>
+      </div>
+    </div>
+    <nav class="modes" id="mode-pills" aria-label="Game mode">
+      <button data-mode="classic" class="active">Classic</button>
+      <button data-mode="blitz">Blitz 90s</button>
+      <button data-mode="zen">Zen</button>
+    </nav>
+  </header>
+
+  <section class="hud" aria-label="Game status">
+    <div>
+      <div class="scene-name" id="hud-scene">Morning Kitchen</div>
+      <div class="scene-stars" id="hud-stars"></div>
+    </div>
+    <div class="stat remaining">
+      <div class="value" id="hud-remaining">8</div>
+      <div class="label">Still hidden</div>
+    </div>
+    <div class="stat" id="stat-time">
+      <div class="value" id="hud-time">2:00</div>
+      <div class="label" id="hud-time-label">On the clock</div>
+    </div>
+    <div class="stat">
+      <div class="value" id="hud-score">0</div>
+      <div class="label">Score</div>
+    </div>
+    <div>
+      <div class="hearts" id="hud-hearts"></div>
+      <div class="label" style="text-align:center;font-size:10.5px;text-transform:uppercase;letter-spacing:1.6px;color:var(--ink-dim)">Hearts</div>
+    </div>
+    <div class="combo" id="hud-combo">
+      <div class="flame" id="combo-text">Combo</div>
+      <div class="pips" id="combo-pips"></div>
+    </div>
+    <div class="spacer"></div>
+    <button class="tool-btn" id="btn-hint">Hint <span class="count" id="hint-count">3</span></button>
+    <button class="tool-btn" id="btn-zoom-out" title="Zoom out">−</button>
+    <button class="tool-btn" id="btn-zoom-in" title="Zoom in">+</button>
+    <button class="tool-btn" id="btn-mute" title="Sound on or off">Sound on</button>
+  </section>
+
+  <div class="timer-track"><div class="timer-fill" id="timer-fill"></div></div>
+
+  <main class="stage" id="stage">
+    <div class="panel-wrap">
+      <div class="panel-label"><span>The Original</span><span class="side-note" id="left-note">click either picture</span></div>
+      <div class="panel" id="panel-left"><div class="zoom-layer" id="zoom-left"><canvas id="canvas-left" width="1216" height="1024"></canvas></div></div>
+    </div>
+    <div class="panel-wrap">
+      <div class="panel-label"><span>The Twin</span><span class="side-note" id="right-note">scroll to zoom, drag to pan</span></div>
+      <div class="panel" id="panel-right"><div class="zoom-layer" id="zoom-right"><canvas id="canvas-right" width="1216" height="1024"></canvas></div></div>
+    </div>
+    <div class="overlay" id="overlay">
+      <div class="overlay-card">
+        <h2 id="overlay-title">Scene complete</h2>
+        <div class="big-stars" id="overlay-stars"></div>
+        <p class="score-line" id="overlay-score"></p>
+        <p id="overlay-text"></p>
+        <div class="row">
+          <button class="tool-btn" id="btn-replay">Play again</button>
+          <button class="primary-btn" id="btn-next">Next scene</button>
+        </div>
+      </div>
+    </div>
+    <div class="toast" id="toast"></div>
+  </main>
+
+  <div class="strip-head">
+    <h3>The Twelve Rooms</h3>
+    <span class="progress" id="overall-progress"></span>
+    <span class="keys">Keys: H hint · + / − zoom · 0 reset view · M mute · arrows pan</span>
+  </div>
+  <div class="strip" id="scene-strip"></div>
+
+  <footer>Classic: gentle rooms allow two minutes, hard rooms thirty seconds. A wrong click burns time and a heart. Five finds in a row lights the fever.</footer>
+  <div id="autotest"></div>
+</div>
+<script type="module" src="src/main.js"></script>
 </body>
 </html>
