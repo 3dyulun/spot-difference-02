@@ -7,8 +7,8 @@
 A spot-the-difference game set in twelve warm, photorealistic rooms: a morning
 kitchen, a golden bakery, an old bookshop, a night supermarket, a toy shop
 window and more. Two near-identical pictures sit side by side. The right-hand
-twin carries 10 to 15 painted differences, 151 across the house, and well
-over half of them are hidden-tier and deliberately deceptive: a patch nudged
+twin carries 10 to 15 painted differences, 151 across the house, and about a
+third of them are hidden-tier and deliberately deceptive: a patch nudged
 a few pixels off its seat, the same patch shrunk in place, its two halves
 swapped, a whisper of colour temperature, a change of grain, a hue swing, a
 clone-stamped patch, a mirrored detail. The hidden ones are smaller, fainter
@@ -50,15 +50,15 @@ taught you the game.
   two minutes; hard rooms (3 stars and up) allow thirty seconds flat. A wrong
   click burns 15 seconds in a gentle room or 6 seconds in a hard one, and costs
   one of three hearts. Clicks must land close, the ring of forgiveness is thin.
-- **Blitz** — one seventy-five-second clock rolls across rooms while the score keeps
+- **Blitz** — one ninety-second clock rolls across rooms while the score keeps
   climbing. Clear a room and the next one opens on the same clock.
 - **Zen** — no clock, no penalty, just looking.
 
 ## The fever, hints and zoom
 
-Six finds in a row without a miss lights the **FEVER**: points double until
+Five finds in a row without a miss lights the **FEVER**: points double until
 the next miss puts it out, and the combo pips in the HUD fill as you climb.
-Hints are scarce: you carry at most two, one is earned back every seven finds,
+Hints: you carry at most three, one is earned back every five finds,
 and the pulse lands further from the truth than comfort would like. Scroll over a picture or use the + and −
 buttons to zoom from 1.3x to 3.4x, then drag to pan, like leaning in with a
 magnifier. Finishing a room earns one to three stars based on misses and

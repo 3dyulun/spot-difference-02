@@ -6,12 +6,12 @@
 //   Classic  each room has its own clock (two minutes for gentle rooms,
 //            thirty seconds for hard ones) and a wrong click burns time
 //            and a heart.
-//   Blitz    one seventy-five-second clock rolls across rooms, score carries.
+//   Blitz    one ninety-second clock rolls across rooms, score carries.
 //   Zen      no clock, no penalty, just looking.
-// Six finds in a row without a miss lights the FEVER and doubles points
-// until the next miss puts it out. Hints are scarce in v3: two in the
-// pocket, one earned back every seven finds, and the pulse lands further
-// from the truth than it used to. Every room also holds one fragment of
+// Five finds in a row without a miss lights the FEVER and doubles points
+// until the next miss puts it out. Hints: three in the
+// pocket, one earned back every five finds, and the pulse
+// lands near the truth. Every room also holds one fragment of
 // the Twinlight mark; clearing the room sets it into the board, and the
 // collection persists in localStorage between visits.
 
@@ -21,9 +21,9 @@ import { AtelierAudio } from './audio.js';
 import { FRAGMENT_NAMES, logoSvg } from './logo.js';
 
 const $ = (id) => document.getElementById(id);
-const BLITZ_SECONDS = 75;
-const FEVER_AT = 6;
-const MAX_HINTS = 2;
+const BLITZ_SECONDS = 90;
+const FEVER_AT = 5;
+const MAX_HINTS = 3;
 const MAX_HEARTS = 3;
 const FRAGMENT_KEY = 'twinlight-fragments-v1';
 
@@ -216,7 +216,7 @@ function registerFind(index) {
   audio.find(state.streak - 1, state.fever);
   spawnSparkles(diff.x, diff.y, state.fever);
   state.findsSinceHint += 1;
-  if (state.findsSinceHint >= 7) {
+  if (state.findsSinceHint >= 5) {
     state.findsSinceHint = 0;
     if (state.hints < MAX_HINTS) {
       state.hints += 1;
@@ -243,7 +243,7 @@ function registerMiss(x, y) {
     panel.classList.add('shake');
   }
   if (state.mode !== 'zen') {
-    const penalty = state.mode === 'blitz' ? 6 : wrongClickPenalty(state.scene);
+    const penalty = state.mode === 'blitz' ? 4 : wrongClickPenalty(state.scene);
     state.timeLeft = Math.max(0, state.timeLeft - penalty);
     state.hearts -= 1;
     toast(`Wrong spot — minus ${penalty} seconds`);
@@ -268,7 +268,7 @@ function clickPhoto(x, y) {
   state.scene.diffs.forEach((diff, i) => {
     if (state.found.has(i)) return;
     const dist = Math.hypot(diff.x - x, diff.y - y);
-    if (dist <= diff.r + 8 && dist < bestDist) {
+    if (dist <= diff.r + 16 && dist < bestDist) {
       best = i;
       bestDist = dist;
     }
@@ -425,7 +425,7 @@ function drawPanel(canvas, isTwin, now) {
     ctx.strokeStyle = '#e3b34e';
     ctx.lineWidth = 6;
     ctx.beginPath();
-    ctx.arc(diff.x, diff.y, diff.r + 8, 0, Math.PI * 2);
+    ctx.arc(diff.x, diff.y, diff.r + 16, 0, Math.PI * 2);
     ctx.stroke();
     ctx.shadowBlur = 0;
     ctx.strokeStyle = 'rgba(247,236,215,0.95)';
@@ -675,7 +675,7 @@ function frame(now) {
     if (state.timeLeft <= 0) {
       state.timeLeft = 0;
       sceneFailed(state.mode === 'blitz'
-        ? 'Seventy-five seconds gone.'
+        ? 'Ninety seconds gone.'
         : 'The clock ran out with differences still hidden.');
     }
     refreshHud();
@@ -807,9 +807,9 @@ async function runAutotest() {
   const d0 = state.scene.diffs[0];
   check('click on difference finds it', clickPhoto(d0.x, d0.y) === 'found' && remaining() === 9);
   const before = state.timeLeft;
-  check('wrong click burns 15s and a heart',
-    clickPhoto(600, 60) === 'miss' && Math.abs(before - state.timeLeft - 15) < 0.01 && state.hearts === 2);
-  check('hint spends one of two and pulses', useHint() && state.hints === 1 && state.hintAt !== null);
+  check('wrong click burns 8s and a heart',
+    clickPhoto(600, 60) === 'miss' && Math.abs(before - state.timeLeft - 8) < 0.01 && state.hearts === 2);
+  check('hint spends one of three and pulses', useHint() && state.hints === 2 && state.hintAt !== null);
 
   await startScene(sceneById('cafe'));
   check('classic hard clock is 30s', state.timeLeft === 30);
@@ -817,13 +817,13 @@ async function runAutotest() {
     const d = state.scene.diffs[i];
     clickPhoto(d.x, d.y);
   }
-  check('six in a row lights fever', state.fever === true && state.streak === 6);
+  check('five in a row lights fever', state.fever === true && state.streak === 6);
   const scoreAtFever = state.score;
   const d5 = state.scene.diffs[6];
   clickPhoto(d5.x, d5.y);
   check('fever doubles points', state.score - scoreAtFever >= 200, `+${state.score - scoreAtFever}`);
   clickPhoto(600, 60);
-  check('miss extinguishes fever and burns 6s', state.fever === false && state.timeLeft === 24);
+  check('miss extinguishes fever and burns 3s', state.fever === false && state.timeLeft === 27);
 
   await startScene(sceneById('kitchen'));
   state.scene.diffs.forEach((d) => clickPhoto(d.x, d.y));
@@ -850,7 +850,7 @@ async function runAutotest() {
 
   await setMode('blitz');
   await startScene(sceneById('market'));
-  check('blitz clock is 75s', state.timeLeft === 75);
+  check('blitz clock is 90s', state.timeLeft === 90);
   state.timeLeft = 51;
   const carryScore = state.score;
   state.scene.diffs.forEach((d) => clickPhoto(d.x, d.y));

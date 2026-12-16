@@ -22,15 +22,15 @@ const TITLE = 'Twinlight Atelier';
 const DESCRIPTION =
   'A spot-the-difference game in twelve warm, photorealistic rooms. ' +
   'Two near-identical pictures sit side by side; the right-hand twin carries ' +
-  '10 to 15 painted differences per room, 151 in all, well over half of them ' +
+  '10 to 15 painted differences per room, 151 in all, about a third of them ' +
   'hidden-tier and deceptive: nudged, shrunk, half-swapped, tinted or grained ' +
   'patches that read as part of the room. Click either picture to ring a ' +
   'difference on both twins. ' +
   'Classic mode gives gentle rooms two minutes and hard rooms thirty seconds, ' +
-  'with wrong clicks burning time and a heart. Blitz rolls one seventy-five-second ' +
+  'with wrong clicks burning time and a heart. Blitz rolls one ninety-second ' +
   'clock across rooms for a running score. Zen removes the clock entirely. ' +
-  'Six finds in a row lights a FEVER that doubles points until a miss. ' +
-  'Hints are scarce, two at most, earned back every seven finds. ' +
+  'Five finds in a row lights a FEVER that doubles points until a miss. ' +
+  'Hints: three at most, earned back every five finds. ' +
   'Every room holds one fragment of the Twinlight crest, a mark with a ' +
   'meaning: two lamps are the two versions of every room, the First Truth ' +
   'and the Altered Twin, the cracked lens where their light overlaps is ' +

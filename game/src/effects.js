@@ -110,7 +110,7 @@ const PIXEL_TOOLS = {
 function warmTint(ctx, diff) {
   const { x, y, r } = diff;
   const grad = ctx.createRadialGradient(x, y, r * 0.1, x, y, r);
-  const peak = diff.hidden ? 0.22 : 0.3;
+  const peak = diff.hidden ? 0.27 : 0.3;
   grad.addColorStop(0, `rgba(214,138,54,${peak})`);
   grad.addColorStop(1, 'rgba(214,138,54,0)');
   ctx.save();
@@ -245,7 +245,7 @@ function swapPatch(ctx, source, diff) {
 }
 
 export function paintDifference(ctx, source, diff) {
-  const strength = diff.hidden ? 0.72 : 0.95;
+  const strength = diff.hidden ? 0.85 : 0.95;
   if (PIXEL_TOOLS[diff.kind]) {
     pixelPatch(ctx, diff, strength, PIXEL_TOOLS[diff.kind]);
   } else if (diff.kind === 'clone') {
